@@ -2,6 +2,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QMainWindow>
+#include <QMenu>
 #include <QSettings>
 #include <QTest>
 #include <QTimer>
@@ -31,6 +32,18 @@ static int runCheck() {
     if (isPinned(w)) return 3;
     auto *bar = w->findChild<QToolBar *>("mainToolBar");
     auto *action = w->findChild<QAction *>("actionAlwaysOnTop");
+    auto *view = w->findChild<QMenu *>("menuView");
+    auto capture = [&](const QString& state) {
+        if (!view || !w->grab().save("editor-" + state + ".png") ||
+            !bar->grab().save("toolbar-" + state + ".png")) return false;
+        view->popup(w->mapToGlobal(QPoint(195, 30)));
+        QTest::qWait(250);
+        bool ok = view->grab().save("view-" + state + ".png");
+        view->hide();
+        QTest::qWait(150);
+        return ok;
+    };
+    if (!capture(action ? "off" : "before")) return 12;
     if (!action) {
         if (!w->grab().save("before.png")) return 4;
         return 1;
@@ -63,6 +76,10 @@ static int runCheck() {
         if (top != (checked ? editor : peer)) return 10;
 #endif
     }
+    view->setActiveAction(nullptr);
+    action->trigger();
+    QTest::qWait(200);
+    if (!isPinned(w) || !capture("on")) return 13;
     return 0;
 }
 
